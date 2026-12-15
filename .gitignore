@@ -222,8 +222,7 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 
-# Project secrets and data
-.env
+# Project data (encrypted storage and logs must never be committed)
+.sfss/
 storage/
 logs/
-*.log

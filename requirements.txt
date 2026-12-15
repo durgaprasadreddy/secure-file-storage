@@ -1,4 +1,4 @@
-cryptography
-requests
-keyring
-pytest
+# Runtime dependencies (minimum tested versions)
+cryptography>=46.0
+requests>=2.32
+keyring>=25.0
