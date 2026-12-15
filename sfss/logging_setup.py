@@ -1,20 +1,4 @@
-"""Logging configuration.
-
-Two loggers matter:
-
-* ``sfss.audit`` records security-relevant events (logins, logouts, failed
-  attempts, uploads, downloads, deletions) as ``key=value`` lines, which are
-  easy to grep and to ship to a SIEM later.
-* ``sfss`` (and children) record diagnostics, including tracebacks of
-  unexpected errors.
-
-Both write to a rotating file in the SFSS log folder. Nothing is logged to
-the console, so log output never mixes with CLI output.
-
-A ``RedactingFilter`` masks anything that looks like a GitHub token or a
-``Bearer`` header before it is written, as a safety net in case a token ever
-ends up in a message or exception text by mistake.
-"""
+"""Rotating file logging, audit events and token redaction."""
 
 from __future__ import annotations
 
@@ -42,7 +26,7 @@ def redact(text: str) -> str:
 
 
 class RedactingFilter(logging.Filter):
-    """Logging filter that masks tokens in the final formatted message."""
+    """Mask tokens in messages and tracebacks before they reach the log file."""
 
     def filter(self, record: logging.LogRecord) -> bool:
         record.msg = redact(record.getMessage())

@@ -1,10 +1,4 @@
-"""Exception types used across SFSS.
-
-Every error the user can trigger is an ``SfssError``. The CLI catches these,
-prints the message (which never contains secrets) and exits with the error's
-``exit_code``. Anything else is treated as an unexpected bug: the full
-traceback goes to the log file and the user sees a generic message.
-"""
+"""User-facing error types; each maps to a CLI exit code."""
 
 
 class SfssError(Exception):

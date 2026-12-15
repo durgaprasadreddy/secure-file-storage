@@ -1,34 +1,4 @@
-"""Encrypted, per-user file storage on the local file system.
-
-Layout on disk (everything below ``storage/`` is encrypted or random)::
-
-    <SFSS_HOME>/storage/users/<github_user_id>/
-        index.bin              encrypted JSON: name -> {id, size, time, wrapped key}
-        blobs/<uuid>.bin       one encrypted file each
-
-Design notes
-------------
-* **Names never become paths.** Blobs are named with random UUIDs; the user's
-  file name only exists inside the encrypted index. This removes the path
-  traversal attack surface entirely and stops file names leaking to anyone
-  who can browse the folder. (Names are still validated, see
-  ``validation.py``.)
-* **Isolation.** Each GitHub user has their own folder, master key and index.
-  The user id is validated as numeric and the folder is checked to be inside
-  the storage root.
-* **Tamper evidence.** Each blob's associated data includes the user id and
-  file id, so moving or swapping blobs is detected on download.
-* **Crash safety.** Files are written to a temporary file and then moved into
-  place with ``os.replace`` (atomic on the same volume). On upload the blob is
-  written before the index; on delete the index is updated before the blob is
-  removed, so the index never points at a missing blob.
-* **No plaintext at rest in the store.** Decrypted data only exists in memory
-  and at the destination path the user chose on download.
-
-Limitation (documented in README): files are encrypted in memory, so the size
-limit (default 100 MB) also bounds memory use. Concurrent runs of the CLI by
-the same user are not locked against each other.
-"""
+"""Encrypted per-user file storage."""
 
 from __future__ import annotations
 
@@ -70,7 +40,7 @@ class StoredFile:
 def _make_private_dir(path: Path) -> None:
     path.mkdir(parents=True, exist_ok=True)
     try:
-        path.chmod(0o700)  # owner-only on POSIX; Windows uses inherited ACLs
+        path.chmod(0o700)  # owner-only on POSIX; Windows uses inherited profile ACLs
     except OSError:
         pass
 
@@ -100,7 +70,7 @@ class UserStore:
         self.blob_dir = self.user_dir / "blobs"
         self.index_path = self.user_dir / "index.bin"
 
-    # -- context strings bound into every ciphertext (AAD) -------------------
+    # -- AAD: binds each ciphertext to this user/file so blobs can't be moved or swapped --
 
     def _aad_index(self) -> bytes:
         return f"sfss:index:{self.user_id}".encode()
@@ -186,6 +156,7 @@ class UserStore:
         if len(data) > max_bytes:  # file grew after the size check
             raise ValidationError("File exceeds the size limit.")
 
+        # Random UUID name: the user's file name never becomes a path on disk.
         file_id = uuid.uuid4().hex
         file_key = crypto.generate_key()
         _make_private_dir(self.blob_dir)
@@ -201,6 +172,7 @@ class UserStore:
             "uploaded_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "key": wrapped.hex(),
         }
+        # Blob was written first, then the index, so a crash never leaves a dangling entry.
         index["files"][name] = entry
         self._save_index(index)
 
@@ -251,6 +223,7 @@ class UserStore:
         """Remove stored file *name* (index first, then the blob)."""
         index = self._load_index()
         entry = self._entry(index, name)  # validates the name
+        # Index first, then blob (reverse of upload) for the same crash safety.
         del index["files"][name]
         self._save_index(index)
         self._blob_path(entry["id"]).unlink(missing_ok=True)

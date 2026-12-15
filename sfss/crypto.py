@@ -1,35 +1,4 @@
-"""Encryption primitives (AES-256-GCM via the ``cryptography`` library).
-
-Key hierarchy
--------------
-::
-
-    OS keychain
-      └── master key (256-bit, random, one per GitHub user)
-            ├── wraps → per-file key (256-bit, random, one per stored file)
-            │              └── encrypts → file contents
-            └── encrypts → the user's index (file names, sizes, wrapped keys)
-
-Why AES-256-GCM: it is a standard authenticated cipher. Besides keeping data
-secret it detects *any* modification of the ciphertext, so tampered or
-corrupted files are refused instead of being returned as garbage.
-
-Why per-file keys: a leaked file key exposes one file, not all of them, and
-sharing a single file later only requires re-wrapping that file's key for the
-recipient (see README, "Future improvements").
-
-Every encryption uses a fresh random 96-bit nonce, which is the recommended
-nonce size for GCM; with random nonces the safe limit is around 2^32
-encryptions per key, far beyond what one file key or one user's index sees.
-
-Associated data (AAD) binds each ciphertext to its context (purpose, user id,
-file id). A blob copied to another user's folder, or swapped with another of
-the same user's blobs, fails authentication.
-
-On-disk format of every encrypted object::
-
-    MAGIC (4 bytes "SFS1") | nonce (12 bytes) | ciphertext + 16-byte GCM tag
-"""
+"""AES-256-GCM encryption and per-file key wrapping."""
 
 from __future__ import annotations
 
@@ -42,6 +11,7 @@ from .errors import IntegrityError
 
 KEY_SIZE = 32  # bytes → AES-256
 NONCE_SIZE = 12  # bytes → 96-bit GCM nonce
+# Every encrypted object on disk: MAGIC | nonce | ciphertext + 16-byte GCM tag
 MAGIC = b"SFS1"
 _HEADER = len(MAGIC) + NONCE_SIZE
 _TAG_SIZE = 16
@@ -60,7 +30,7 @@ def _check_key(key: bytes) -> None:
 def encrypt(key: bytes, plaintext: bytes, aad: bytes) -> bytes:
     """Encrypt *plaintext* with *key*; *aad* is authenticated but not encrypted."""
     _check_key(key)
-    nonce = os.urandom(NONCE_SIZE)
+    nonce = os.urandom(NONCE_SIZE)  # fresh per call; a nonce must never repeat under one key
     return MAGIC + nonce + AESGCM(key).encrypt(nonce, plaintext, aad)
 
 
@@ -72,7 +42,7 @@ def decrypt(key: bytes, blob: bytes, aad: bytes) -> bytes:
     nonce = blob[len(MAGIC):_HEADER]
     try:
         return AESGCM(key).decrypt(nonce, blob[_HEADER:], aad)
-    except InvalidTag:
+    except InvalidTag:  # wrong key, wrong AAD, or any modified byte
         raise IntegrityError(
             "Decryption failed: the data was modified, corrupted, or belongs "
             "to someone else."

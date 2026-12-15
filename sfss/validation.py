@@ -1,19 +1,4 @@
-"""Input validation.
-
-Defence in depth against path traversal and other malicious input:
-
-1. **Stored file names are never used as paths.** Encrypted blobs are saved
-   under random UUIDs (see ``storage.py``); the user's chosen name only lives
-   inside the encrypted index. So even a name that slipped past validation
-   could not point the app at another file.
-2. **Names are allow-listed anyway** (``validate_file_name``): letters,
-   digits, space, ``. _ - ( )``; no separators, no ``..``, no Windows
-   reserved names, no leading/trailing dots or spaces, length-limited.
-3. **Every path the app builds is checked to stay inside its base folder**
-   (``ensure_within``), after resolving symlinks and ``..``.
-4. **Upload sources must be regular files within the size limit**
-   (``validate_upload_source``).
-"""
+"""Input validation and path containment checks."""
 
 from __future__ import annotations
 
@@ -36,6 +21,7 @@ _WINDOWS_RESERVED = {
 _USER_ID = re.compile(r"^[0-9]{1,20}$")
 
 
+# Defence in depth: names are also never used as paths (blobs are stored under UUIDs).
 def validate_file_name(name: str) -> str:
     """Return *name* if it is a safe stored-file name, else raise ``ValidationError``."""
     if not isinstance(name, str) or not name:
@@ -65,11 +51,7 @@ def validate_user_id(user_id: str) -> str:
 
 
 def ensure_within(base: Path, candidate: Path) -> Path:
-    """Resolve *candidate* and make sure it is inside *base*.
-
-    Returns the resolved path. Raises ``ValidationError`` if resolution
-    (``..``, symlinks, absolute paths) would escape *base*.
-    """
+    """Resolve *candidate* and raise ValidationError if it escapes *base*."""
     base_resolved = base.resolve()
     resolved = (base_resolved / candidate).resolve()
     if resolved != base_resolved and not resolved.is_relative_to(base_resolved):

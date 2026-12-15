@@ -1,19 +1,4 @@
-"""Secret storage in the OS keychain (via ``keyring``).
-
-Two kinds of secret are kept, both under the service name ``sfss``:
-
-* ``github_token``: the OAuth access token of the logged-in user.
-* ``master_key:<github_user_id>``: that user's 256-bit master key, base64.
-
-Nothing secret is ever written to a file. On Windows this is Credential
-Manager (protected by DPAPI and the user's Windows login), on macOS the
-Keychain, on Linux the Secret Service (GNOME Keyring / KWallet).
-
-If no secure backend is available (for example a headless server), or only
-an insecure one is (``keyrings.alt`` plain-text files, the "null"/"fail"
-backends), SFSS refuses to run rather than silently storing secrets in clear
-text.
-"""
+"""OS keychain storage for the OAuth token and per-user master keys."""
 
 from __future__ import annotations
 
@@ -30,6 +15,7 @@ from .validation import validate_user_id
 SERVICE = "sfss"
 TOKEN_ENTRY = "github_token"
 
+# Plain-text and no-op backends are refused so secrets are never stored unprotected.
 _INSECURE_BACKEND_MODULES = ("keyring.backends.fail", "keyring.backends.null", "keyrings.alt")
 
 

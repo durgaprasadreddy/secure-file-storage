@@ -1,30 +1,4 @@
-"""GitHub OAuth authentication using the Device Authorization Flow.
-
-Why the Device Flow
--------------------
-It is GitHub's recommended OAuth flow for command-line tools:
-
-1. The CLI asks GitHub for a one-time *user code* (``POST /login/device/code``).
-2. The user opens https://github.com/login/device in a browser, signs in to
-   GitHub there (with their password, 2FA, passkey...) and enters the code.
-3. Meanwhile the CLI polls ``POST /login/oauth/access_token`` until GitHub
-   hands out an access token.
-
-The CLI never sees the user's GitHub password, needs no local web server or
-redirect URL, and needs **no client secret** (only the public Client ID), so
-there is no secret to leak from the source code or the user's machine.
-
-Least privilege: no OAuth scopes are requested. The token can only read the
-user's public profile, which is all SFSS needs to identify them.
-
-Identity: after login (and before every command) the token is checked with
-``GET /user``. The numeric GitHub user id, which never changes, selects the
-user's storage folder and master key; the login name is only for display.
-
-All calls use HTTPS with certificate verification (the ``requests``
-default) and a timeout. Tokens are kept only in the OS keychain
-(``keystore.py``) and are masked in logs (``logging_setup.py``).
-"""
+"""GitHub OAuth Device Flow login and token verification."""
 
 from __future__ import annotations
 
@@ -77,11 +51,7 @@ class GitHubUser:
 
 
 class GitHubClient:
-    """Thin wrapper around the three GitHub endpoints SFSS uses.
-
-    ``session``, ``sleep`` and ``clock`` are injectable so tests can run the
-    whole flow without network access or real waiting.
-    """
+    """Wrapper for the GitHub endpoints SFSS uses; session/sleep/clock are injectable for tests."""
 
     def __init__(
         self,
@@ -136,6 +106,7 @@ class GitHubClient:
     def request_device_code(self) -> DeviceCode:
         """Step 1: ask GitHub for a user code to show to the user."""
         body = self._post_form(
+            # No scopes: the token can only read the public profile (least privilege).
             DEVICE_CODE_URL, {"client_id": self._require_client_id(), "scope": ""}
         )
         self._raise_for_error(body)
@@ -208,17 +179,14 @@ class GitHubClient:
                 raise ValueError
         except (ValueError, KeyError, TypeError):
             raise AuthError("Unexpected response from GitHub.") from None
+        # The numeric id never changes, so it (not the login) selects storage and keys.
         return GitHubUser(id=str(user_id), login=str(login))
 
 
 # -- Session helpers used by the CLI ------------------------------------------
 
 def login(client: GitHubClient, show_code: Callable[[DeviceCode], None]) -> GitHubUser:
-    """Run the full Device Flow, store the token and return the user.
-
-    *show_code* is called with the user code so the caller can display it.
-    Failures are audited and re-raised.
-    """
+    """Run the Device Flow, store the token and return the user."""
     try:
         code = client.request_device_code()
         show_code(code)
@@ -233,30 +201,22 @@ def login(client: GitHubClient, show_code: Callable[[DeviceCode], None]) -> GitH
 
 
 def current_user(client: GitHubClient) -> GitHubUser:
-    """Return the logged-in user, verifying the stored token with GitHub.
-
-    Called before every file operation, so a token revoked on GitHub stops
-    working immediately. A rejected token is removed from the keychain.
-    """
+    """Return the logged-in user, re-verifying the token with GitHub."""
     token = keystore.load_token()
     if not token:
         audit("auth_check", "denied", reason="not logged in")
         raise NotAuthenticatedError("You are not logged in. Run 'sfss login' first.")
     try:
         return client.get_user(token)
-    except NotAuthenticatedError:
+    except NotAuthenticatedError:  # revoked or expired on GitHub
         keystore.delete_token()
         audit("auth_check", "denied", reason="token rejected by GitHub")
         raise
 
 
 def logout() -> bool:
-    """Forget the stored token. Returns False if nobody was logged in.
-
-    Note: revoking the token on GitHub's side requires the OAuth App's client
-    secret, which a CLI must not hold. The token is deleted locally; users can
-    also revoke the app at https://github.com/settings/applications.
-    """
+    """Delete the stored token. Returns False if nobody was logged in."""
+    # Revoking on GitHub needs the client secret, which a CLI must not hold.
     removed = keystore.delete_token()
     audit("logout", "success" if removed else "noop")
     return removed

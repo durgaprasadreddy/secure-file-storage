@@ -1,19 +1,4 @@
-"""Rate limiting for login attempts (optional enhancement).
-
-After ``max_failures`` failed logins within ``window_seconds`` further
-attempts are refused until the oldest failure leaves the window. A successful
-login clears the history. Default: 5 failures per 15 minutes.
-
-The history is a small JSON file of failure timestamps in the SFSS home
-folder (it holds no secrets).
-
-Honest scope: GitHub itself protects the password and 2FA step, which happens
-in the browser. This limiter stops the CLI from hammering GitHub's endpoints
-and slows down scripted abuse of the login command on this machine. Because
-it is client-side, someone with write access to the user's files could reset
-it; a server-side limiter would be needed for stronger guarantees (listed
-under future improvements in the README).
-"""
+"""Rate limiting for failed login attempts."""
 
 from __future__ import annotations
 
@@ -29,6 +14,8 @@ DEFAULT_WINDOW_SECONDS = 15 * 60
 
 
 class LoginRateLimiter:
+    """Refuse login after too many recent failures (client-side; see README limitations)."""
+
     def __init__(
         self,
         state_file: Path,

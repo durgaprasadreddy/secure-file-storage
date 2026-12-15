@@ -1,11 +1,4 @@
-"""Runtime configuration.
-
-Settings come from environment variables. For convenience a ``.env`` file in
-the current directory is also read (values already in the environment win).
-Only non-secret settings live here: the GitHub Client ID is public by design,
-and the Device Flow needs no client secret. Tokens and encryption keys are
-never configuration; they live in the OS keychain (see ``keystore.py``).
-"""
+"""Runtime settings from environment variables and an optional .env file."""
 
 from __future__ import annotations
 
@@ -19,12 +12,7 @@ DEFAULT_MAX_FILE_MB = 100
 
 
 def load_dotenv(path: Path) -> None:
-    """Load ``KEY=VALUE`` lines from *path* into ``os.environ``.
-
-    A deliberately tiny parser (no extra dependency): blank lines and ``#``
-    comments are skipped, surrounding quotes are stripped, and existing
-    environment variables are never overwritten.
-    """
+    """Load KEY=VALUE lines into os.environ without overriding existing values."""
     if not path.is_file():
         return
     for raw in path.read_text(encoding="utf-8").splitlines():

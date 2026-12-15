@@ -1,8 +1,7 @@
 # SFSS Design Notes
 
-This document explains *why* SFSS is built the way it is. The code carries the same
-explanations as module docstrings: `auth.py`, `crypto.py`, `storage.py`,
-`validation.py`, `keystore.py`.
+This document explains *why* SFSS is built the way it is. Code comments are kept short
+and line-level; the reasoning lives here.
 
 ## 1. Goals and threat model
 

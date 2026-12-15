@@ -1,17 +1,4 @@
-"""Command-line interface.
-
-    sfss login | logout | whoami
-    sfss upload <path> [--name NAME] [--force]
-    sfss download <name> [-o PATH] [--force]
-    sfss list
-    sfss delete <name> [--yes]
-
-Every file command first verifies the login with GitHub (``auth.current_user``),
-so nothing works without a valid, unrevoked token. Expected problems are
-shown as one friendly line on stderr with a specific exit code (see
-``errors.py``); unexpected ones are logged with a traceback and reported
-generically, so internals never leak to the terminal.
-"""
+"""Command-line interface for SFSS."""
 
 from __future__ import annotations
 
@@ -45,11 +32,7 @@ def _human_size(size: int) -> str:
 
 
 def _open_store(settings: Settings, user: GitHubUser) -> UserStore:
-    """Open the user's store with their master key from the keychain.
-
-    If files exist on disk but the key is gone (keychain wiped, different
-    machine), refuse instead of creating a new key that cannot read them.
-    """
+    """Open the user's store; refuse if files exist but the master key is missing."""
     if UserStore.has_data(settings.storage_dir, user.id) and not keystore.has_master_key(user.id):
         raise KeystoreError(
             "Your encrypted files exist but their master key is missing from the "
