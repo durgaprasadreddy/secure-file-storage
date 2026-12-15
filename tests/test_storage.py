@@ -176,3 +176,12 @@ def test_empty_file(store, tmp_path):
     store.upload(empty, MB)
     _, out = store.download("empty.txt", tmp_path / "e2.txt")
     assert out.read_bytes() == b""
+
+
+def test_has_data(root, src):
+    assert not UserStore.has_data(root, "1")
+    UserStore(root, "1", crypto.generate_key()).upload(src, MB)
+    assert UserStore.has_data(root, "1")
+    assert not UserStore.has_data(root, "2")
+    with pytest.raises(ValidationError):
+        UserStore.has_data(root, "../1")

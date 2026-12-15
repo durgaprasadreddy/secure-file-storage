@@ -50,8 +50,7 @@ def _open_store(settings: Settings, user: GitHubUser) -> UserStore:
     If files exist on disk but the key is gone (keychain wiped, different
     machine), refuse instead of creating a new key that cannot read them.
     """
-    store_probe = UserStore(settings.storage_dir, user.id, b"\0" * 32)
-    if store_probe.exists() and not keystore.has_master_key(user.id):
+    if UserStore.has_data(settings.storage_dir, user.id) and not keystore.has_master_key(user.id):
         raise KeystoreError(
             "Your encrypted files exist but their master key is missing from the "
             "OS keychain, so they cannot be decrypted."

@@ -59,7 +59,7 @@ For a deeper explanation of the design decisions see **[DESIGN.md](DESIGN.md)**.
 | Input validation / path traversal | Allow-listed names, contained paths, and stored files named by random UUID |
 | Secure token and secret handling | Token and keys live only in the **OS keychain**; tokens masked in logs; no client secret at all |
 | Logging | Audit log of logins, logouts, failed attempts, uploads, downloads, deletions |
-| Unit tests | 137 tests, ~95% coverage, no network or real keychain needed |
+| Unit tests | 138 tests, ~95% coverage, no network or real keychain needed |
 | *Optional:* auth rate limiting | 5 failed logins per 15 minutes, then a cool-down |
 | *Optional:* file sharing | Designed for (per-file keys), not implemented; see [Future improvements](#future-improvements) |
 
@@ -272,7 +272,7 @@ file contents.
 
 ```bash
 pip install -r requirements-dev.txt
-pytest                                   # 137 tests
+pytest                                   # 138 tests
 pytest --cov=sfss --cov-report=term-missing
 ```
 

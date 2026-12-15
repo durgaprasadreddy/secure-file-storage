@@ -113,9 +113,12 @@ class UserStore:
 
     # -- index --------------------------------------------------------------
 
-    def exists(self) -> bool:
-        """True if this user already has stored data on disk."""
-        return self.index_path.exists()
+    @staticmethod
+    def has_data(storage_root: Path, user_id: str) -> bool:
+        """True if *user_id* already has stored data on disk (no key needed)."""
+        root = storage_root.resolve()
+        user_dir = ensure_within(root, root / "users" / validate_user_id(user_id))
+        return (user_dir / "index.bin").exists()
 
     def _load_index(self) -> dict:
         if not self.index_path.exists():
@@ -208,8 +211,7 @@ class UserStore:
     def download(self, name: str, dest: Path, overwrite: bool = False) -> tuple[StoredFile, Path]:
         """Decrypt stored file *name* to *dest* (a file path or an existing folder)."""
         index = self._load_index()
-        entry = self._entry(index, name)
-        name = validate_file_name(name)
+        entry = self._entry(index, name)  # validates the name
 
         target = dest / name if dest.is_dir() else dest
         target = target.resolve()
@@ -248,8 +250,8 @@ class UserStore:
     def delete(self, name: str) -> StoredFile:
         """Remove stored file *name* (index first, then the blob)."""
         index = self._load_index()
-        entry = self._entry(index, name)
-        del index["files"][validate_file_name(name)]
+        entry = self._entry(index, name)  # validates the name
+        del index["files"][name]
         self._save_index(index)
         self._blob_path(entry["id"]).unlink(missing_ok=True)
         return self._to_stored(name, entry)
