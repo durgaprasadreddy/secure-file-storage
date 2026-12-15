@@ -53,3 +53,17 @@ def isolated_env(tmp_path, monkeypatch):
     monkeypatch.setenv("SFSS_HOME", str(home))
     monkeypatch.chdir(tmp_path)  # so a developer's real .env is never read
     return home
+
+
+@pytest.fixture(autouse=True)
+def reset_logging():
+    """Undo setup_logging() after each test so tests don't depend on order."""
+    import logging
+
+    yield
+    logger = logging.getLogger("sfss")
+    for handler in list(logger.handlers):
+        logger.removeHandler(handler)
+        handler.close()
+    logger.propagate = True
+    logger.setLevel(logging.NOTSET)
